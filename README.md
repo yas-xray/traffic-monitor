@@ -10,11 +10,11 @@ curl -fsSLo install.sh https://raw.githubusercontent.com/yas-xray/traffic-monito
 
 Ubuntu 16.04+ (including 26.x), systemd, Python 3.5+. Older releases require working APT sources. vnStat 2.13 is built locally if the installed version is older than 2.9.
 
-The installer prints a private HTTPS URL with a random port and access key. Keep it private. A self-signed certificate is used by default.
+The installer prints a private HTTP URL with a random port and access key. Keep it private. HTTP is unencrypted; restrict access to trusted networks.
 
 ## Features
 
-- Daily and hourly RX/TX statistics
+- Daily RX/TX chart and hourly details
 - Tehran timezone and Persian calendar
 - Configurable data retention
 - Light and dark themes
@@ -24,3 +24,11 @@ The installer prints a private HTTPS URL with a random port and access key. Keep
 ```bash
 systemctl status traffic-monitor-web
 ```
+
+## Uninstall
+
+```bash
+curl -fsSLo uninstall.sh https://raw.githubusercontent.com/yas-xray/traffic-monitor/main/uninstall.sh && sudo bash uninstall.sh
+```
+
+Removes the panel and its history. System-wide vnStat packages are left in place.

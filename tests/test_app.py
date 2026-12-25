@@ -39,4 +39,19 @@ class TestTraffic(unittest.TestCase):
             self.assertEqual(self.app.query(today)['rows'][23],[33,43])
             with self.assertRaises(ValueError):self.app.query(today-timedelta(days=6))
 
+    def test_hourly_batch(self):
+        self.app.configure(5)
+        today=date.today()
+        rows=[]
+        for i in range(8):
+            day=today-timedelta(days=i)
+            for h in range(24):
+                rows.append(dict(date=dict(year=day.year,month=day.month,day=day.day),time=dict(hour=h),rx=h,tx=h*2))
+        raw=json.dumps(dict(interfaces=[dict(name='eth0',traffic=dict(hour=rows))]))
+        with patch.object(self.app,'run',return_value=raw):
+            result=self.app.query_hours(today-timedelta(days=7),today)
+            self.assertEqual(len(result),6)
+            self.assertEqual(result[str(today)][23],[23,46])
+            with self.assertRaises(ValueError):self.app.query_hours(today-timedelta(days=8),today)
+
 if __name__=='__main__':unittest.main()

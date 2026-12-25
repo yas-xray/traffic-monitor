@@ -19,7 +19,7 @@ had_vnstat=0
 command -v vnstat >/dev/null && had_vnstat=1
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
-apt-get install -y --no-install-recommends python3 iproute2 openssl curl ca-certificates tzdata
+apt-get install -y --no-install-recommends python3 iproute2 curl ca-certificates tzdata
 [[ -r /usr/share/zoneinfo/Asia/Tehran ]]
 python3 -c 'import sys; assert sys.version_info >= (3,5)'
 install -d -m 755 /opt/traffic-monitor-web/bin
@@ -80,12 +80,6 @@ else
 fi
 chmod 600 "$envfile"
 ipaddr=$(ip -4 -o addr show dev "$nic" scope global | awk 'NR==1{split($4,a,"/");print a[1]}')
-if [[ ! -s /etc/traffic-monitor-web/server.key || ! -s /etc/traffic-monitor-web/server.crt ]]; then
-    printf '[req]\ndistinguished_name=dn\nprompt=no\nx509_extensions=ext\n[dn]\nCN=Traffic Monitor\n[ext]\nbasicConstraints=critical,CA:FALSE\nkeyUsage=digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\nsubjectAltName=IP:%s\n' "${ipaddr:-127.0.0.1}" > "$work/tls.conf"
-    openssl req -x509 -newkey rsa:2048 -nodes -days 825 -config "$work/tls.conf" -keyout /etc/traffic-monitor-web/server.key -out /etc/traffic-monitor-web/server.crt
-    chown root:trafficweb /etc/traffic-monitor-web/server.key /etc/traffic-monitor-web/server.crt
-    chmod 640 /etc/traffic-monitor-web/server.key /etc/traffic-monitor-web/server.crt
-fi
 install -m 644 "$work/app.py" "$work/index.html" /opt/traffic-monitor-web/
 progress 60
 cat >/etc/systemd/system/traffic-monitor-web.service <<'UNIT'
@@ -118,10 +112,11 @@ systemctl restart traffic-monitor-web
 progress 80
 ok=0
 for i in $(seq 1 20); do
-    if systemctl is-active --quiet traffic-monitor-web && curl -kfSs --max-time 2 "https://127.0.0.1:$port/$key" -o "$work/check" && grep -q '<title>Traffic Monitor</title>' "$work/check"; then ok=1; break; fi
+    if systemctl is-active --quiet traffic-monitor-web && curl -fSs --max-time 2 "http://127.0.0.1:$port/$key" -o "$work/check" && grep -q '<title>Traffic Monitor</title>' "$work/check"; then ok=1; break; fi
     sleep 1
 done
 if (( !ok )); then journalctl -u traffic-monitor-web -n 50 --no-pager; exit 1; fi
+rm -f /etc/traffic-monitor-web/server.key /etc/traffic-monitor-web/server.crt
 progress 100
-printf '\nPanel URL: https://%s:%s/%s\n' "${ipaddr:-SERVER_IP}" "$port" "$key" >&3
-printf 'Keep this link private. The self-signed certificate may trigger a browser warning.\n' >&3
+printf '\nPanel URL: http://%s:%s/%s\n' "${ipaddr:-SERVER_IP}" "$port" "$key" >&3
+printf 'Keep this link private. HTTP is unencrypted.\n' >&3

@@ -1,4 +1,4 @@
-import os, json, subprocess, signal, ssl, threading, time, hmac, logging
+import os, json, subprocess, signal, threading, time, hmac, logging
 from datetime import datetime, date, timedelta
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -72,6 +72,24 @@ def query(day=None):
         stamp=datetime(**updated['date'],**updated.get('time',{})).timestamp()
     return dict(rows=rows,keep=n,today=str(today),active=bool(stamp and time.time()-stamp<180))
 
+def query_hours(first,last):
+    today=date.today()
+    n=keep()
+    cutoff=today-timedelta(days=n) if n else date.min
+    if first>last or last>today or (last-first).days>7:
+        raise ValueError()
+    first=max(first,cutoff)
+    if first>last:
+        return {}
+    raw=json.loads(run('-i',nic,'--json','h','0','--begin',str(first),'--end',str(last)+' 23:59'))
+    it=next(i for i in raw['interfaces'] if i['name']==nic)
+    result={str(first+timedelta(days=i)):{} for i in range((last-first).days+1)}
+    for item in it['traffic'].get('hour',[]) or []:
+        key=str(date(**item['date']))
+        if key in result:
+            result[key][item['time']['hour']]=[item['rx'],item['tx']]
+    return result
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self,*a): pass
     def reply(self,status,body=b'',mime='application/json'):
@@ -87,22 +105,36 @@ class Handler(BaseHTTPRequestHandler):
         if not u.query:return self.reply(200,page,'text/html; charset=utf-8')
         try:
             q=parse_qs(u.query)
-            with lock:
-                if self.command=='POST':
-                    if self.headers.get('X-Panel')!='save':return self.reply(403)
-                    n=int(q['keep'][0])
-                    if not 0<=n<=36500:raise ValueError()
+            if self.command=='POST':
+                if self.headers.get('X-Panel')!='save':return self.reply(403)
+                n=int(q['keep'][0])
+                if not 0<=n<=36500:raise ValueError()
+                with lock:
                     configure(n)
                     daemon.send_signal(signal.SIGHUP)
                     cache.clear()
-                    return self.reply(200,b'{}')
+                return self.reply(200,b'{}')
+            if 'hours' in q:
+                first=datetime.strptime(q['start'][0],'%Y-%m-%d').date()
+                last=datetime.strptime(q['end'][0],'%Y-%m-%d').date()
+                key=(date.today(),'hours',first,last,keep())
+                fetch=lambda:query_hours(first,last)
+                ttl=20 if last==date.today() else 300
+            else:
                 day=datetime.strptime(q['day'][0],'%Y-%m-%d').date() if 'day' in q else None
-                now=time.monotonic()
-                k=(date.today(),day)
-                if k not in cache or now-cache[k][0]>20:
-                    if len(cache)>32:cache.clear()
-                    cache[k]=(now,json.dumps(query(day)).encode())
-                body=cache[k][1]
+                key=(date.today(),'daily',day,keep())
+                fetch=lambda:query(day)
+                ttl=20 if not day or day==date.today() else 300
+            now=time.monotonic()
+            with lock:
+                hit=cache.get(key)
+            if hit and now-hit[0]<ttl:
+                body=hit[1]
+            else:
+                body=json.dumps(fetch()).encode()
+                with lock:
+                    if len(cache)>64:cache.clear()
+                    cache[key]=(now,body)
             self.reply(200,body)
         except (KeyError,ValueError): self.reply(400)
         except Exception:
@@ -115,7 +147,7 @@ class Server(ThreadingMixIn,HTTPServer):
     def get_request(self):
         sock,addr=super().get_request()
         sock.settimeout(10)
-        return context.wrap_socket(sock,server_side=True,do_handshake_on_connect=False),addr
+        return sock,addr
 
 if __name__=='__main__':
     if not cfg.exists(): configure(0)
@@ -123,9 +155,6 @@ if __name__=='__main__':
     try: names=run('--dbiflist','1').split()
     except RuntimeError: names=[]
     if nic not in names:run('--add','-i',nic)
-    context=ssl.SSLContext(getattr(ssl,"PROTOCOL_TLS_SERVER",ssl.PROTOCOL_TLSv1_2))
-    if hasattr(ssl,"TLSVersion"):context.minimum_version=ssl.TLSVersion.TLSv1_2
-    context.load_cert_chain(os.environ.get('CERT','/etc/traffic-monitor-web/server.crt'),os.environ.get('CERT_KEY','/etc/traffic-monitor-web/server.key'))
     srv=Server(('0.0.0.0',int(os.environ['PORT'])),Handler)
     srv.timeout=1
     for sig in [signal.SIGTERM,signal.SIGINT]:signal.signal(sig,lambda *_:stop.set())
