@@ -1,12 +1,13 @@
 import os, json, subprocess, signal, ssl, threading, time, hmac, logging
 from datetime import datetime, date, timedelta
 from pathlib import Path
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from socketserver import ThreadingMixIn
 from urllib.parse import urlsplit, parse_qs
 
 os.environ['TZ']='Asia/Tehran'
 time.tzset()
-root=Path(os.environ['STATE_DIRECTORY'])
+root=Path(os.environ.get('STATE_DIRECTORY','/var/lib/traffic-monitor-web'))
 cfg=root/'vnstat.conf'
 nic=os.environ['NIC']
 prefix='/'+os.environ['KEY']
@@ -19,7 +20,7 @@ page=Path(__file__).with_name('index.html').read_bytes()
 def configure(days):
     v=days or -1
     temp=cfg.with_suffix('.tmp')
-    temp.write_text(f'''DatabaseDir "{root}"
+    temp.write_text('''DatabaseDir "{root}"
 UseUTC 0
 PollInterval 5
 UpdateInterval 10
@@ -36,14 +37,14 @@ TrafficlessEntries 1
 MaxBandwidth 0
 BandwidthDetection 0
 UseLogging 0
-''')
-    temp.replace(cfg)
+'''.format(root=root,v=v))
+    temp.replace(str(cfg))
 
 def keep():
     return max(0,next(int(x.split()[1]) for x in cfg.read_text().splitlines() if x.startswith('DailyDays ')))
 
 def run(*args):
-    result=subprocess.run(['vnstat','--config',str(cfg),*args],capture_output=True,text=True,timeout=15)
+    result=subprocess.run(['vnstat','--config',str(cfg),*args],stdout=subprocess.PIPE,stderr=subprocess.PIPE,universal_newlines=True,timeout=15)
     if result.returncode:
         raise RuntimeError((result.stdout+result.stderr)[:500])
     return result.stdout
@@ -95,7 +96,7 @@ class Handler(BaseHTTPRequestHandler):
                     daemon.send_signal(signal.SIGHUP)
                     cache.clear()
                     return self.reply(200,b'{}')
-                day=date.fromisoformat(q['day'][0]) if 'day' in q else None
+                day=datetime.strptime(q['day'][0],'%Y-%m-%d').date() if 'day' in q else None
                 now=time.monotonic()
                 k=(date.today(),day)
                 if k not in cache or now-cache[k][0]>20:
@@ -109,7 +110,8 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(503)
     do_POST=do_GET
 
-class Server(ThreadingHTTPServer):
+class Server(ThreadingMixIn,HTTPServer):
+    daemon_threads=True
     def get_request(self):
         sock,addr=super().get_request()
         sock.settimeout(10)
@@ -121,7 +123,8 @@ if __name__=='__main__':
     try: names=run('--dbiflist','1').split()
     except RuntimeError: names=[]
     if nic not in names:run('--add','-i',nic)
-    context=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context=ssl.SSLContext(getattr(ssl,"PROTOCOL_TLS_SERVER",ssl.PROTOCOL_TLSv1_2))
+    if hasattr(ssl,"TLSVersion"):context.minimum_version=ssl.TLSVersion.TLSv1_2
     context.load_cert_chain(os.environ.get('CERT','/etc/traffic-monitor-web/server.crt'),os.environ.get('CERT_KEY','/etc/traffic-monitor-web/server.key'))
     srv=Server(('0.0.0.0',int(os.environ['PORT'])),Handler)
     srv.timeout=1
