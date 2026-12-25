@@ -1,0 +1,59 @@
+<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Traffic Monitor</title>
+<style>
+:root{color-scheme:dark;--bg:#0e1216;--box:#141b21;--up:#192229;--fg:#e9eff3;--dim:#91a0ad;--line:#26333e;--mint:#42cf89;--ink:#092317;--tint:#17392c;--blue:#6ca9fa}
+.light{color-scheme:light;--bg:#f4f6f7;--box:white;--up:#f1f5f4;--fg:#18242a;--dim:#5e6f79;--line:#dce4e6;--mint:#12834a;--ink:white;--tint:#e1f4e8;--blue:#2563b9}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.7 system-ui,Tahoma,sans-serif}main,nav{max-width:1120px;padding:0 24px;margin:auto}header{background:var(--box);border-bottom:1px solid var(--line)}nav,.flex,.barhead,.tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}nav,.barhead{justify-content:space-between}nav{min-height:74px;direction:ltr}strong{font-size:19px;letter-spacing:-.6px}em{color:var(--mint);font-style:normal}button,input,select{font:inherit;background:var(--up);color:inherit;border:1px solid var(--line);border-radius:8px;padding:7px 12px}button,select{cursor:pointer}button:hover,select:hover{border-color:var(--mint)}button:disabled{opacity:.42;cursor:default}#status{color:var(--mint);background:var(--tint);padding:3px 11px;border-radius:20px;font-size:12px;font-weight:650}#status.off{color:#f5be68;background:var(--up)}h1{font-size:24px;margin:25px 0 15px}h2{font-size:17px;margin:0}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}article,section,dialog{background:var(--box);border:1px solid var(--line);border-radius:14px;padding:20px;color:inherit}article,small,.legend,th,label{color:var(--dim)}article b{display:block;font:650 clamp(20px,3vw,32px)/1.7 system-ui;text-align:right;direction:ltr;letter-spacing:-.6px;color:var(--fg)}.rx,article:first-child b{color:var(--mint)}.tx,article:nth-child(2) b{color:var(--blue)}section{margin:16px 0 36px}.legend{margin:16px 0;font-size:13px}.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;background:currentColor}#plot{display:flex;direction:ltr;height:260px;gap:6px;position:relative}.axis{display:flex;flex-direction:column;justify-content:space-between;font:11px system-ui;color:var(--dim);padding-bottom:32px}.bars{display:flex;flex:1;position:relative}.bars:before{content:"";position:absolute;inset:0 0 32px;background:repeating-linear-gradient(to top,var(--line) 0 1px,transparent 1px 25%);border-top:1px solid var(--line)}.group{z-index:1;display:grid;grid-template-rows:1fr 32px;flex:1;min-width:0;padding:0;background:transparent;border:0;border-radius:6px;font-size:11px;color:var(--dim)}.group:hover{background:var(--up)}.pair{display:flex;align-items:end;justify-content:center;gap:4%;height:100%}.pair span{width:34%;max-width:29px;border-radius:4px 4px 0 0;background:currentColor}.group small{align-self:center;font-size:inherit}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;white-space:nowrap}td,th{border-bottom:1px solid var(--line);padding:12px;text-align:left;direction:ltr}th{font-weight:500;background:var(--up)}td:first-child,th:first-child{text-align:right}td button{background:none;border:none;padding:0;color:var(--mint)}tr:hover{background:var(--up)}.wrap{overflow:auto}#detail{color:var(--dim);font-size:13px;min-height:30px}dialog{width:min(390px,94%);box-shadow:0 12px 40px #0005}dialog::backdrop{background:#0009}input{width:100%;margin:12px 0}form .flex{margin-top:20px}.save{color:var(--ink);background:var(--mint);font-weight:bold}[hidden]{display:none!important}#error{color:#f5be68}#logo{display:flex;align-items:center;justify-content:center;background:var(--tint);width:36px;height:36px;border-radius:10px;color:var(--mint);font-size:22px}
+@media(max-width:650px){main,nav{padding:0 12px}article,section{padding:11px}.cards{gap:7px}article{font-size:12px}article b{font-size:16px}nav{padding-block:12px}td,th{padding:10px 4px;font-size:12px}.group{font-size:10px}#plot{height:210px}strong{font-size:16px}button,select{font-size:12px;padding:6px 9px}.tools{gap:5px}}
+</style>
+<header><nav><div class="flex"><span id="logo">⇅</span><strong>Traffic <em>Monitor</em></strong><span id="status" class="off">…</span></div><div class="tools"><button id="theme" aria-label="تغییر پوسته">☀</button><button id="settings">نگهداری داده‌ها</button></div></nav></header>
+<main><h1 id="title">مصرف امروز</h1><div class="cards"><article>↓ دانلود<b>—</b></article><article>↑ آپلود<b>—</b></article><article>مجموع ترافیک<b>—</b></article></div>
+<section><div class="barhead"><h2 id="heading">مصرف روزانه</h2><div class="tools" id="pager"><button id="prev">قبلی</button><input id="pick" type="date" aria-label="انتخاب روز" style="width:auto;margin:0"><button id="next">بعدی</button></div><button hidden id="back">بازگشت به روزها ←</button></div>
+<div class="flex legend"><i class="rx"></i> دانلود <i class="tx"></i> آپلود</div><div id="error" role="status"></div><div id="plot"></div><div id="detail"></div>
+<div class="wrap"><table><thead><tr><th id="period">تاریخ</th><th>دانلود</th><th>آپلود</th><th>مجموع</th></tr></thead><tbody id="rows"></tbody></table></div></section></main>
+<dialog id="modal"><form id="form"><h2>نگهداری داده‌ها</h2><label>تعداد روزهای کامل پیش از امروز<input type="number" step="1" min="0" max="36500" required id="days"></label><small>صفر یعنی بدون محدودیت. با انتخاب ۵، امروز و پنج روز قبل باقی می‌ماند. داده‌های قدیمی‌تر قابل بازیابی نیستند.</small><div class="flex"><button class="save">ذخیره</button><button type="button" id="cancel">انصراف</button></div><p id="warn"></p></form></dialog>
+<script>
+const $=id=>document.getElementById(id), node=(tag,cls='',value='')=>{let e=document.createElement(tag);e.className=cls;e.textContent=value;return e};
+let day='',offset=0,keep=0,serial=0;
+function theme(light){document.documentElement.classList.toggle('light',light);$('theme').textContent=light?'☾':'☀';localStorage.theme=light?'light':'dark'}
+theme(localStorage.theme==='light');$('theme').onclick=()=>theme(localStorage.theme!=='light');
+const shift=(s,n)=>new Date(Date.parse(s+'T12:00Z')+n*86400000).toISOString().slice(0,10);
+const fa=(s,full=false)=>new Intl.DateTimeFormat('fa-IR-u-ca-persian',{year:full?'numeric':undefined,month:'numeric',day:'numeric',timeZone:'Asia/Tehran'}).format(new Date(s+'T12:00Z'));
+function fmt(v){if(v==null)return '—';let i=0;while(v>=1000&&i<5){v/=1000;i++}return +v.toFixed(2)+' '+['B','KB','MB','GB','TB','PB'][i]}
+const total=v=>v?v[0]+v[1]:null;
+function show(d){day=d;load()}
+function render(data){
+ const {today,rows}=data;keep=data.keep;
+ $('status').className=data.active?'':'off';$('status').textContent=data.active?'● Active':'● Waiting';
+ $('title').textContent=day?'مصرف '+fa(day,true):'مصرف امروز';
+ $('heading').textContent=day?'مصرف ساعتی':'مصرف روزانه';$('period').textContent=day?'ساعت ایران':'تاریخ';
+ $('back').hidden=!day;$('pager').hidden=!!day;
+ const first=Object.keys(rows).sort()[0]||today;
+ if(!day){$('pick').max=today;$('pick').min=keep?shift(today,-keep):first;$('prev').disabled=shift(today,-offset-8)<$('pick').min;$('next').disabled=!offset}
+ const keys=day?Array.from({length:24},(_,i)=>i):Array.from({length:Math.min(8,keep?Math.max(1,keep+1-offset):8)},(_,i)=>shift(today,-offset-i)).reverse();
+ let sum=day?Object.values(rows).reduce((a,b)=>[(a?.[0]||0)+b[0],(a?.[1]||0)+b[1]],null):rows[today];
+ document.querySelectorAll('article b').forEach((b,i)=>b.textContent=fmt(i===2?total(sum):sum?.[i]));
+ let peak=Math.max(4,...keys.flatMap(k=>rows[k]||[])),axis=node('div','axis'),bars=node('div','bars');
+ for(let i=4;i>=0;i--)axis.append(node('span','',fmt(Math.round(peak*i/4))));
+ $('plot').replaceChildren(axis,bars);$('rows').replaceChildren();
+ $('detail').textContent=day?'ساعت‌ها به وقت ایران هستند.':'برای دیدن مصرف ساعتی، یک روز را انتخاب کن.';
+ if(!Object.keys(rows).length)$('detail').textContent='برای این بازه داده‌ای ثبت نشده است.';
+ for(const k of keys){
+ let v=rows[k],label=day?String(k).padStart(2,'0')+':00':fa(k,true),g=node('button','group'),pair=node('span','pair');
+ const info=label+'  ·  ↓ '+fmt(v?.[0])+'  ·  ↑ '+fmt(v?.[1])+'  ·  '+fmt(total(v));
+ g.setAttribute('aria-label',info);g.onmouseenter=g.onfocus=()=>$('detail').textContent=info;
+ for(let i=0;i<2;i++){let b=node('span',i?'tx':'rx');b.style.height=(v?.[i]?Math.max(.5,v[i]/peak*100):0)+'%';pair.append(b)}
+ g.append(pair,node('small','',day?(k%3?'':label.slice(0,2)):fa(k)));bars.append(g);
+ let tr=node('tr'),td=node('td');tr.append(td);
+ if(day){td.textContent=label;g.onclick=()=>{tr.scrollIntoView({block:'center'});tr.animate([{background:'var(--tint)'},{background:'transparent'}],1400)}}
+ else{let b=node('button','',label);b.onclick=g.onclick=()=>show(k);td.append(b)}
+ for(let [i,x] of [v?.[0],v?.[1],total(v)].entries()){let t=node('td',['rx','tx',''][i],fmt(x));if(x!=null)t.title=x.toLocaleString('en-US')+' B';tr.append(t)}
+ if(day)$('rows').append(tr);else $('rows').prepend(tr)
+ }
+}
+async function load(){let id=++serial;try{let r=await fetch(day?'?day='+day:'?daily=1');if(!r.ok)throw Error();let data=await r.json();if(id!==serial)return;$('error').textContent='';render(data)}catch{if(id===serial){$('error').textContent='داده در دسترس نیست. پس از نصب، اولین ثبت حدود یک دقیقه طول می‌کشد.';$('status').className='off';$('status').textContent='● Waiting';$('plot').replaceChildren();$('rows').replaceChildren();$('detail').textContent='';document.querySelectorAll('article b').forEach(b=>b.textContent='—');$('back').hidden=!day}}}
+$('prev').onclick=()=>{offset+=8;load()};$('next').onclick=()=>{offset=Math.max(0,offset-8);load()};$('pick').onchange=e=>{if(e.target.value&&e.target.validity.valid)show(e.target.value)};$('back').onclick=()=>{$('pick').value='';show('')};
+$('settings').onclick=()=>{$('days').value=keep;$('warn').textContent='';$('modal').showModal()};$('cancel').onclick=()=>$('modal').close();
+$('form').onsubmit=async e=>{e.preventDefault();let n=+$('days').value;if(n&&(!keep||n<keep)&&!confirm('اطلاعات قدیمی‌تر حذف می‌شوند. ادامه می‌دهی؟'))return;
+try{let r=await fetch('?keep='+n,{method:'POST',headers:{'X-Panel':'save'}});if(!r.ok)throw Error();$('modal').close();offset=0;show('')}catch{$('warn').textContent='ذخیره نشد.'}}
+load();setInterval(()=>{if(!document.hidden&&!$('modal').open)load()},30000);
+</script></html>
