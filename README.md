@@ -8,7 +8,7 @@ Lightweight traffic dashboard for Ubuntu. Native Go service, hourly kernel count
 curl -fsSLo install.sh https://raw.githubusercontent.com/yas-xray/traffic-monitor/main/install.sh && sudo bash install.sh
 ```
 
-Ubuntu 16.04 or newer, systemd. Supports x86_64, ARM64, x86 and ARMv6/v7. The Go compiler is downloaded temporarily during installation and removed afterward.
+Ubuntu 16.04 or newer, systemd. Supports x86_64, ARM64, x86 and ARMv6/v7. Downloads a prebuilt executable (about 2.5 MB compressed). No compiler needed.
 
 - RX/TX by hour and day (Tehran time, midnight to midnight)
 - 7 days, 30 days, 90 days or all recorded days

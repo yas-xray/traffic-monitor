@@ -29,25 +29,32 @@ if ip -d link show dev "$nic" | grep -Eq 'link/(gre|ipip|sit|none)|(^|[[:space:]
     echo "Default route uses a tunnel; set NIC to the WAN interface." >&3; exit 1
 fi
 progress 25
-base=https://raw.githubusercontent.com/yas-xray/traffic-monitor/main
-here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-for f in main.go index.html migrate.py; do
-    if [[ -f "$here/main.go" && -f "$here/index.html" && -f "$here/migrate.py" ]]; then cp "$here/$f" "$work/$f"; else curl -fsSL --retry 3 "$base/$f" -o "$work/$f"; fi
-done
-version=go1.26.12
+revision=5e12ca635621daad1e5e69e7cbcd18482d1e57a6
+base=https://raw.githubusercontent.com/yas-xray/traffic-monitor/$revision
+download() {
+    local path=$1 target=$2
+    printf 'Downloading %s\n' "$base/$path"
+    if ! curl -fsSL --retry 2 --connect-timeout 15 --max-time 120 "$base/$path" -o "$target"; then
+        printf 'Trying GitHub fallback for %s\n' "$path"
+        curl -fsSL --retry 2 --connect-timeout 15 --max-time 120 "https://github.com/yas-xray/traffic-monitor/raw/$revision/$path" -o "$target"
+    fi
+}
 case "$(uname -m)" in
-    x86_64) arch=amd64; sha=625e6b3f7170876645a980a9c5813c1bba8b3182ba2d06f002b8dcbb599b9f1f;;
-    aarch64|arm64) arch=arm64; sha=f9d17b1a3568a74cf5ff519f43de64dd6b90460fb0fc875324b3df8aba991428;;
-    i386|i486|i586|i686) arch=386; sha=27c90290e0dd678741bf3d517e2b7b846b1e4e1239dd6e58ac26064f7e93239a;;
-    armv6l|armv7l) arch=armv6l; sha=b74cda955e76d84e418ab126fb8f2c4deeecb182230e36e5e33851d316d9f5b7;;
+    x86_64) arch=amd64; sha=5a5a2ca2a09667bda06a53247d2805f90f1df68d184e5db0381d6c9a3a1a4e83;;
+    aarch64|arm64) arch=arm64; sha=c97c613f3b0c0324cfecac42053f40b46ec2e204dfacedad4a5f74aa10994b3e;;
+    i386|i486|i586|i686) arch=386; sha=70fb82bb9781bce91ea546b58face3c35bdd0ea91f65e618f7d836e88b20f4f8;;
+    armv6l|armv7l) arch=arm; sha=fcdecfa1de857cc46fe6f17ca673ea568faa085af832b29351c77233e7d3cb22;;
     *) echo "Unsupported CPU architecture." >&3; exit 1;;
 esac
-curl -fsSL --retry 3 "https://dl.google.com/go/$version.linux-$arch.tar.gz" -o "$work/go.tar.gz"
-printf '%s  %s\n' "$sha" "$work/go.tar.gz" | sha256sum -c -
-tar -xzf "$work/go.tar.gz" -C "$work"
-mkdir -p "$work/cache" "$work/gotmp"
+download "dist/traffic-monitor-linux-$arch.gz" "$work/traffic-monitor.gz"
+printf '%s  %s\n' "$sha" "$work/traffic-monitor.gz" | sha256sum -c -
+gzip -dc "$work/traffic-monitor.gz" > "$work/traffic-monitor"
+chmod 755 "$work/traffic-monitor"
 progress 40
-(cd "$work"; GOCACHE="$work/cache" GOTMPDIR="$work/gotmp" GOTOOLCHAIN=local CGO_ENABLED=0 GOMAXPROCS=1 GOGC=30 "$work/go/bin/go" build -p=1 -trimpath -ldflags="-s -w" -o traffic-monitor main.go)
+# Fetch the one-time migrator only for installations with old data.
+if [[ -f /var/lib/traffic-monitor-web/vnstat.conf && ! -f /var/lib/traffic-monitor-web/history/legacy-imported ]]; then
+    download migrate.py "$work/migrate.py"
+fi
 
 id trafficweb >/dev/null 2>&1 || useradd --system --user-group --no-create-home --shell /usr/sbin/nologin trafficweb
 install -d -m 755 /opt/traffic-monitor-web
@@ -58,7 +65,7 @@ if [[ ! -s "$envfile" ]]; then
     port=
     for i in $(seq 1 500); do
         p=$((20000 + RANDOM % 40000))
-        if ! ss -H -ltn | awk '{print $4}' | grep -Eq ":$p$"; then port=$p; break; fi
+        if ! ss -ltn | awk '{print $4}' | grep -Eq ":$p$"; then port=$p; break; fi
     done
     [[ -n "$port" ]]
     key=$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')
