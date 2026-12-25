@@ -1,6 +1,6 @@
 # Traffic Monitor
 
-A lightweight vnStat web dashboard for Ubuntu.
+Lightweight traffic dashboard for Ubuntu. Native Go service, hourly kernel counters, CSV history. No database or vnStat required.
 
 ## Install / Update
 
@@ -8,22 +8,14 @@ A lightweight vnStat web dashboard for Ubuntu.
 curl -fsSLo install.sh https://raw.githubusercontent.com/yas-xray/traffic-monitor/main/install.sh && sudo bash install.sh
 ```
 
-Ubuntu 16.04+ (including 26.x), systemd, Python 3.5+. Older releases require working APT sources. vnStat 2.13 is built locally if the installed version is older than 2.9.
+Ubuntu 16.04 or newer, systemd. Supports x86_64, ARM64, x86 and ARMv6/v7. The Go compiler is downloaded temporarily during installation and removed afterward.
 
-The installer prints a private HTTP URL with a random port and access key. Keep it private. HTTP is unencrypted; restrict access to trusted networks.
+- RX/TX by hour and day (Tehran time, midnight to midnight)
+- 7 days, 30 days, 90 days or all recorded days
+- Configurable retention, 0 = unlimited
+- HTTP with a private access URL
 
-## Features
-
-- Daily RX/TX chart and hourly details
-- Tehran timezone and Persian calendar
-- Configurable data retention
-- Light and dark themes
-
-## Service
-
-```bash
-systemctl status traffic-monitor-web
-```
+The first reading is a baseline. No historical traffic is counted on installation. The current hour appears after it ends. Traffic between restarts or missed samples may be lost. Existing vnStat history is imported on update; the old database remains as a backup. HTTP is unencrypted; keep the URL private.
 
 ## Uninstall
 
@@ -31,4 +23,4 @@ systemctl status traffic-monitor-web
 curl -fsSLo uninstall.sh https://raw.githubusercontent.com/yas-xray/traffic-monitor/main/uninstall.sh && sudo bash uninstall.sh
 ```
 
-Removes the panel and its history. System-wide vnStat packages are left in place.
+Removes the panel and its history.
